@@ -152,7 +152,7 @@ private fun ClanContent(c: Clan, onBack: () -> Unit, onPlayer: (String) -> Unit)
                         fontWeight = FontWeight.ExtraBold,
                         color = if (m.clanRank <= 3) Pal.Gold else Pal.TextLo,
                     )
-                    ThBadge(m.townHallLevel, 40.dp)
+                    HallBadge(m.townHallLevel, 40.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -166,5 +166,6 @@ private fun ClanContent(c: Clan, onBack: () -> Unit, onPlayer: (String) -> Unit)
                 }
             }
         }
+        item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) }
     }
 }

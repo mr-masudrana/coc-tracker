@@ -91,7 +91,7 @@ fun HomeScreen(
                 Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (active.th > 0) ThBadge(active.th, 48.dp)
+                if (active.th > 0) HallBadge(active.th, 48.dp)
                 else Avatar(active.name.take(1).uppercase().ifBlank { "?" }, Pal.Gold, 48.dp)
                 Spacer(Modifier.size(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -243,7 +243,7 @@ fun HomeScreen(
                     onClick = { onPlayer(s.tag) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (s.th > 0) ThBadge(s.th, 42.dp)
+                        if (s.th > 0) HallBadge(s.th, 42.dp)
                         else Avatar(s.name.take(1).uppercase().ifBlank { "?" }, Pal.Gold, 42.dp)
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -257,6 +257,7 @@ fun HomeScreen(
                 }
             }
         }
+        item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) }
     }
 
     if (showSwitcher) {
@@ -274,7 +275,7 @@ fun HomeScreen(
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (a.th > 0) ThBadge(a.th, 40.dp)
+                        if (a.th > 0) HallBadge(a.th, 40.dp)
                         else Avatar(a.name.take(1).uppercase().ifBlank { "?" }, Pal.Gold, 40.dp)
                         Spacer(Modifier.size(12.dp))
                         Column(Modifier.weight(1f)) {

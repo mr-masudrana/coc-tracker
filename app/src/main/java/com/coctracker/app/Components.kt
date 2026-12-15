@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +57,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
 
 /** প্যানেল কার্ড; onClick দিলে ট্যাপযোগ্য হয় */
 @Composable
@@ -219,4 +226,84 @@ fun ErrorState(msg: String, onRetry: () -> Unit, onBack: () -> Unit) {
         ) { Text("আবার চেষ্টা করুন", fontWeight = FontWeight.Bold) }
         TextButton(onClick = onBack) { Text("ফিরে যান", color = Pal.TextLo) }
     }
+}
+
+@Composable
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(Pal.PanelHi).padding(4.dp)) {
+        options.forEachIndexed { i, label ->
+            val sel = i == selected
+            Text(
+                label,
+                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (sel) Pal.Gold else Color.Transparent)
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 9.dp),
+                color = if (sel) Pal.OnGold else Pal.TextLo,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+fun AssetImage(path: String, size: Dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(Avatars.peek(path), path) {
+        if (value == null) value = withContext(Dispatchers.IO) { Avatars.load(ctx, path) }
+    }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        bmp?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+    }
+}
+
+/** ট্রুপ/স্পেল/হিরোর ছবি; ছবি না থাকলে প্রথম অক্ষরের বৃত্ত */
+@Composable
+fun ItemIcon(section: Section, name: String, color: Color, size: Dp = 46.dp) {
+    val ctx = LocalContext.current
+    val path = remember(section, name) { Avatars.find(ctx, section, name) }
+    if (path == null) {
+        Avatar(name.take(1).uppercase(), color, size)
+    } else {
+        Box(
+            Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(color.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) { AssetImage(path, size * 0.92f) }
+    }
+}
+
+/** টাউন হল / বিল্ডার হলের ছবি ও লেভেল; ছবি না থাকলে সোনালি প্লেট */
+@Composable
+fun HallBadge(level: Int, size: Dp = 44.dp, builder: Boolean = false) {
+    val ctx = LocalContext.current
+    val path = remember(level, builder) { Avatars.hall(ctx, level, builder) }
+    if (path == null) {
+        ThBadge(level, size)
+        return
+    }
+    Box(Modifier.size(size)) {
+        AssetImage(path, size)
+        Text(
+            "$level",
+            Modifier.align(Alignment.BottomEnd)
+                .background(Pal.Gold, RoundedCornerShape(50))
+                .padding(horizontal = (size.value * 0.1f).dp),
+            color = Pal.OnGold, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.26f).sp,
+        )
+    }
+}
+
+/** Supercell Fan Content Policy অনুযায়ী বাধ্যতামূলক নোটিশ */
+@Composable
+fun Disclaimer(modifier: Modifier = Modifier) {
+    Text(
+        "This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy",
+        modifier = modifier,
+        color = Pal.TextLo,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        textAlign = TextAlign.Center,
+    )
 }

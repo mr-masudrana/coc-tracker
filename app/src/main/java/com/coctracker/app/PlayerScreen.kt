@@ -84,9 +84,12 @@ private fun PlayerContent(
     onClan: (String) -> Unit,
 ) {
     val p = ui.player
-    var tab by rememberSaveable { mutableStateOf(0) }
+    val hasBuilder = ui.sectionsOf(BUILDER).isNotEmpty()
+    var villageState by rememberSaveable { mutableStateOf(HOME) }
+    val village = if (hasBuilder) villageState else HOME
+    var tab by rememberSaveable(village) { mutableStateOf(0) }
     var onlyPending by rememberSaveable { mutableStateOf(false) }
-    val sections = ui.sections
+    val sections = ui.sectionsOf(village)
     val idx = tab.coerceIn(0, maxOf(0, sections.lastIndex))
     val current = sections.getOrNull(idx)
     val accent = current?.section?.accent() ?: Pal.Gold
@@ -110,7 +113,7 @@ private fun PlayerContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            ThBadge(p.townHallLevel, 46.dp)
+                            HallBadge(if (village == BUILDER) p.builderHallLevel ?: 0 else p.townHallLevel, 46.dp, builder = village == BUILDER)
                             Spacer(Modifier.size(12.dp))
                             Column {
                                 Text(p.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -131,21 +134,37 @@ private fun PlayerContent(
                         }
                     }
                     Spacer(Modifier.size(12.dp))
-                    RingProgress(ui.percent, 96.dp)
+                    RingProgress(ui.percentOf(village), 96.dp)
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (ui.remaining > 0) "ম্যাক্স হতে আর ${ui.remaining} লেভেল বাকি" else "সবকিছু ম্যাক্স",
+                    if (ui.remainingOf(village) > 0) "ম্যাক্স হতে আর ${ui.remainingOf(village)} লেভেল বাকি" else "সবকিছু ম্যাক্স",
                     color = Pal.TextLo, style = MaterialTheme.typography.bodySmall,
                 )
             }
         }
 
         item {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("ট্রফি", "${p.trophies}", Modifier.weight(1f), Pal.Gold)
-                StatTile("ওয়ার স্টার", "${p.warStars}", Modifier.weight(1f))
-                StatTile("দান করেছেন", "${p.donations}", Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (hasBuilder) {
+                    Segmented(
+                        listOf("হোম ভিলেজ", "বিল্ডার বেস"),
+                        if (village == HOME) 0 else 1,
+                        { villageState = if (it == 0) HOME else BUILDER },
+                        Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (village == HOME) {
+                        StatTile("ট্রফি", "${p.trophies}", Modifier.weight(1f), Pal.Gold)
+                        StatTile("ওয়ার স্টার", "${p.warStars}", Modifier.weight(1f))
+                        StatTile("দান করেছেন", "${p.donations}", Modifier.weight(1f))
+                    } else {
+                        StatTile("বিল্ডার হল", "${p.builderHallLevel ?: 0}", Modifier.weight(1f), Pal.Gold)
+                        StatTile("বিল্ডার ট্রফি", "${p.builderBaseTrophies}", Modifier.weight(1f))
+                        StatTile("ম্যাক্স", "${ui.percentOf(BUILDER)}%", Modifier.weight(1f))
+                    }
+                }
             }
         }
 
@@ -194,22 +213,26 @@ private fun PlayerContent(
                 }
             }
         } else {
-            items(rows, key = { it.name }) { r -> ItemCard(r, accent) }
+            items(rows, key = { it.name }) { r -> ItemCard(r, accent, current?.section ?: Section.TROOPS) }
         }
+        item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) }
     }
 }
 
 @Composable
-private fun ItemCard(r: ItemRow, accent: Color) {
+private fun ItemCard(r: ItemRow, accent: Color, section: Section) {
     val maxed = r.level >= r.max
     val color = if (maxed) Pal.Green else accent
     Panel(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth(), radius = 18.dp, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(r.name.take(1).uppercase(), color)
+            ItemIcon(section, r.name, color)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(r.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f)) {
+                        Text(r.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        r.owner?.let { Text(it, color = Pal.TextLo, style = MaterialTheme.typography.bodySmall) }
+                    }
                     Text("${r.level}", color = color, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                     Text(" / ${r.max}", color = Pal.TextLo, fontSize = 13.sp)
                 }

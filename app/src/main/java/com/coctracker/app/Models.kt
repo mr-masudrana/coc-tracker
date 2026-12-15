@@ -27,10 +27,14 @@ data class Player(
     val donations: Int = 0,
     val donationsReceived: Int = 0,
     val builderHallLevel: Int? = null,
+    val builderBaseTrophies: Int = 0,
     val clan: ClanRef? = null,
     val troops: List<Item> = emptyList(),
     val spells: List<Item> = emptyList(),
     val heroes: List<Item> = emptyList(),
+    val heroEquipment: List<Item> = emptyList(),
+    val squads: List<Item> = emptyList(),
+    val guardians: List<Item> = emptyList(),
 )
 
 @Serializable

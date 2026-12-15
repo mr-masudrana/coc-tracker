@@ -86,7 +86,7 @@ fun LoginScreen(vm: MainViewModel, onCancel: (() -> Unit)?, onDone: () -> Unit) 
             Spacer(Modifier.height(16.dp))
             Panel(Modifier.fillMaxWidth(), radius = 24.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ThBadge(p.townHallLevel, 56.dp)
+                    HallBadge(p.townHallLevel, 56.dp)
                     Spacer(Modifier.size(14.dp))
                     Column {
                         Text(p.name, style = MaterialTheme.typography.titleLarge)
@@ -171,5 +171,7 @@ fun LoginScreen(vm: MainViewModel, onCancel: (() -> Unit)?, onDone: () -> Unit) 
                 )
             }
         }
+        Spacer(Modifier.height(24.dp))
+        Disclaimer()
     }
 }

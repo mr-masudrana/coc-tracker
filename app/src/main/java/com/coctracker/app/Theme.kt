@@ -29,6 +29,10 @@ object Pal {
     val Spell = Color(0xFF55B6FF)
     val Siege = Color(0xFFFF8F4A)
     val Pet = Color(0xFF3FD3C3)
+    val Violet = Color(0xFF9B8CFF)
+    val Rose = Color(0xFFFF6F91)
+    val Sky = Color(0xFF7FA8FF)
+    val Sand = Color(0xFFE0B66E)
 }
 
 fun Section.accent(): Color = when (this) {
@@ -37,6 +41,12 @@ fun Section.accent(): Color = when (this) {
     Section.SPELLS -> Pal.Spell
     Section.SIEGE -> Pal.Siege
     Section.PETS -> Pal.Pet
+    Section.EQUIPMENT -> Pal.Violet
+    Section.SUPER -> Pal.Rose
+    Section.SQUADS -> Pal.Sky
+    Section.GUARDIANS -> Pal.Sand
+    Section.BB_HEROES -> Pal.Gold
+    Section.BB_TROOPS -> Pal.Elixir
 }
 
 private val scheme = darkColorScheme(
