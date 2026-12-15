@@ -1,0 +1,222 @@
+package com.coctracker.app
+
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** প্যানেল কার্ড; onClick দিলে ট্যাপযোগ্য হয় */
+@Composable
+fun Panel(
+    modifier: Modifier = Modifier,
+    radius: Dp = 20.dp,
+    padding: Dp = 16.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(radius)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Pal.Panel)
+            .border(BorderStroke(1.dp, Pal.Line.copy(alpha = 0.7f)), shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(padding),
+        content = content,
+    )
+}
+
+@Composable
+fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        color = color,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier
+            .background(color.copy(alpha = 0.16f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+/** টাউন হল ব্যাজ: সোনালি প্লেট */
+@Composable
+fun ThBadge(th: Int, size: Dp = 44.dp) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.3f))
+            .background(Brush.verticalGradient(listOf(Pal.Gold, Pal.GoldDeep))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("TH", color = Pal.OnGold.copy(alpha = 0.7f), fontSize = (size.value * 0.2f).sp, fontWeight = FontWeight.Bold, lineHeight = (size.value * 0.22f).sp)
+            Text("$th", color = Pal.OnGold, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.ExtraBold, lineHeight = (size.value * 0.42f).sp)
+        }
+    }
+}
+
+@Composable
+fun Avatar(letter: String, color: Color, size: Dp = 40.dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.16f)).border(1.dp, color.copy(alpha = 0.5f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(letter, color = color, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
+    }
+}
+
+/** অ্যাপের স্মরণীয় উপাদান: সোনালি অ্যানিমেটেড প্রগ্রেস রিং */
+@Composable
+fun RingProgress(percent: Int, diameter: Dp = 96.dp, stroke: Dp = 10.dp) {
+    var target by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(percent) { target = percent / 100f }
+    val p by animateFloatAsState(target, tween(1000), label = "ring")
+    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = stroke.toPx()
+            val arcSize = Size(this.size.width - s, this.size.height - s)
+            val topLeft = Offset(s / 2, s / 2)
+            drawArc(
+                color = Pal.Line, startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                topLeft = topLeft, size = arcSize, style = Stroke(s),
+            )
+            rotate(-90f) {
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(Pal.GoldDeep, Pal.Gold, Pal.GoldDeep)),
+                    startAngle = 0f, sweepAngle = 360f * p, useCenter = false,
+                    topLeft = topLeft, size = arcSize, style = Stroke(s, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$percent%", fontWeight = FontWeight.ExtraBold, fontSize = (diameter.value * 0.24f).sp, color = Pal.Text)
+            Text("ম্যাক্স", fontSize = (diameter.value * 0.12f).sp, color = Pal.TextLo)
+        }
+    }
+}
+
+@Composable
+fun AnimatedBar(progress: Float, color: Color, height: Dp = 8.dp) {
+    var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(progress) { t = progress }
+    val p by animateFloatAsState(t, tween(700), label = "bar")
+    Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(Pal.Line.copy(alpha = 0.6f))) {
+        Box(
+            Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(0f, 1f)).clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.65f), color))),
+        )
+    }
+}
+
+@Composable
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier, accent: Color = Pal.Text) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Pal.PanelHi.copy(alpha = 0.6f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(value, color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1)
+        Text(label, color = Pal.TextLo, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+    }
+}
+
+@Composable
+fun RoundIconButton(icon: ImageVector, desc: String, onClick: () -> Unit, tint: Color = Pal.Text) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, desc, tint = tint) }
+}
+
+@Composable
+fun Shimmer(modifier: Modifier) {
+    val t = rememberInfiniteTransition(label = "shimmer")
+    val a by t.animateFloat(0.35f, 0.8f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a")
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(Pal.PanelHi.copy(alpha = a)))
+}
+
+@Composable
+fun LoadingSkeleton(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+        Shimmer(Modifier.fillMaxWidth().height(140.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            repeat(3) { Shimmer(Modifier.weight(1f).height(60.dp)) }
+        }
+        repeat(5) { Shimmer(Modifier.fillMaxWidth().height(68.dp)) }
+    }
+}
+
+@Composable
+fun ErrorState(msg: String, onRetry: () -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("লোড করা যায়নি", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(msg, color = Pal.TextLo, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColors(containerColor = Pal.Gold, contentColor = Pal.OnGold),
+            shape = RoundedCornerShape(14.dp),
+        ) { Text("আবার চেষ্টা করুন", fontWeight = FontWeight.Bold) }
+        TextButton(onClick = onBack) { Text("ফিরে যান", color = Pal.TextLo) }
+    }
+}

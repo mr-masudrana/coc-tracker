@@ -54,9 +54,9 @@ class GameData(private val caps: Map<String, ItemCap>) {
     }
 }
 
-data class Row(val name: String, val level: Int, val max: Int)
+data class ItemRow(val name: String, val level: Int, val max: Int)
 
-data class SectionProgress(val section: Section, val rows: List<Row>) {
+data class SectionProgress(val section: Section, val rows: List<ItemRow>) {
     val sumLevel get() = rows.sumOf { it.level }
     val sumMax get() = rows.sumOf { it.max }
     val percent get() = if (sumMax == 0) 0 else sumLevel * 100 / sumMax
@@ -77,7 +77,7 @@ fun buildProgress(player: Player, data: GameData): PlayerUi {
         .mapNotNull { item ->
             val cap = data.cap(item.name) ?: return@mapNotNull null // সুপার ট্রুপ ইত্যাদি বাদ
             val max = cap.maxAt(th) ?: return@mapNotNull null
-            cap.section to Row(item.name, item.level, maxOf(max, item.level))
+            cap.section to ItemRow(item.name, item.level, maxOf(max, item.level))
         }
         .groupBy({ it.first }, { it.second })
     val sections = Section.entries.mapNotNull { s -> grouped[s]?.let { SectionProgress(s, it) } }

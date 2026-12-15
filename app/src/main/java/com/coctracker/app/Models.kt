@@ -64,11 +64,17 @@ data class Clan(
     val memberList: List<ClanMember> = emptyList(),
 )
 
-data class SavedTag(val tag: String, val name: String)
+data class SavedTag(val tag: String, val name: String, val th: Int = 0)
 
 sealed interface UiState<out T> {
     data object Idle : UiState<Nothing>
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>
     data class Error(val msg: String) : UiState<Nothing>
+}
+
+sealed interface Session {
+    data object Loading : Session
+    data object LoggedOut : Session
+    data class In(val active: SavedTag, val accounts: List<SavedTag>) : Session
 }

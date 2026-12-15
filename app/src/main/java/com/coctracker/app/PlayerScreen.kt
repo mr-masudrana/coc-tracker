@@ -1,0 +1,223 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
+package com.coctracker.app
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (String) -> Unit) {
+    LaunchedEffect(tag) { vm.loadPlayer(tag) }
+    val state by vm.player.collectAsStateWithLifecycle()
+    val saved by vm.savedTags.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(Pal.Night)) {
+        when (val s = state) {
+            UiState.Idle, UiState.Loading -> LoadingSkeleton(onBack)
+            is UiState.Error -> ErrorState(s.msg, { vm.loadPlayer(tag) }, onBack)
+            is UiState.Success -> {
+                val ui = s.data
+                if (ui.player.tag.removePrefix("#") != tag) {
+                    LoadingSkeleton(onBack)
+                } else {
+                    PlayerContent(
+                        ui,
+                        isSaved = saved.any { it.tag == tag },
+                        onBack = onBack,
+                        onToggleSave = { vm.toggleSave(tag, ui.player.name, ui.player.townHallLevel) },
+                        onClan = onClan,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerContent(
+    ui: PlayerUi,
+    isSaved: Boolean,
+    onBack: () -> Unit,
+    onToggleSave: () -> Unit,
+    onClan: (String) -> Unit,
+) {
+    val p = ui.player
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var onlyPending by rememberSaveable { mutableStateOf(false) }
+    val sections = ui.sections
+    val idx = tab.coerceIn(0, maxOf(0, sections.lastIndex))
+    val current = sections.getOrNull(idx)
+    val accent = current?.section?.accent() ?: Pal.Gold
+    val rows = current?.rows.orEmpty().let { r -> if (onlyPending) r.filter { it.level < it.max } else r }
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+                    Spacer(Modifier.weight(1f))
+                    RoundIconButton(
+                        Icons.Default.Star,
+                        if (isSaved) "সেভ থেকে সরান" else "সেভ করুন",
+                        onToggleSave,
+                        tint = if (isSaved) Pal.Gold else Pal.TextLo,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            ThBadge(p.townHallLevel, 46.dp)
+                            Spacer(Modifier.size(12.dp))
+                            Column {
+                                Text(p.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(p.tag, color = Pal.TextLo, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        p.clan?.let { c ->
+                            Text(
+                                "ক্ল্যান: ${c.name}",
+                                Modifier.padding(top = 12.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Pal.PanelHi)
+                                    .clickable { onClan(c.tag.removePrefix("#")) }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                color = Pal.Text, style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    RingProgress(ui.percent, 96.dp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (ui.remaining > 0) "ম্যাক্স হতে আর ${ui.remaining} লেভেল বাকি" else "সবকিছু ম্যাক্স",
+                    color = Pal.TextLo, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
+        item {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("ট্রফি", "${p.trophies}", Modifier.weight(1f), Pal.Gold)
+                StatTile("ওয়ার স্টার", "${p.warStars}", Modifier.weight(1f))
+                StatTile("দান করেছেন", "${p.donations}", Modifier.weight(1f))
+            }
+        }
+
+        stickyHeader {
+            Column(Modifier.fillMaxWidth().background(Pal.Night).padding(top = 4.dp, bottom = 6.dp)) {
+                if (sections.isNotEmpty()) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(sections) { i, s ->
+                            val sel = i == idx
+                            val c = s.section.accent()
+                            Text(
+                                "${s.section.label} ${s.percent}%",
+                                Modifier.clip(RoundedCornerShape(50))
+                                    .background(if (sel) c else Pal.PanelHi)
+                                    .clickable { tab = i }
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                                color = if (sel) Pal.OnGold else Pal.TextLo,
+                                fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("যেগুলো ম্যাক্স হয়নি শুধু সেগুলো", Modifier.weight(1f), color = Pal.TextLo, style = MaterialTheme.typography.bodySmall)
+                        Switch(
+                            checked = onlyPending, onCheckedChange = { onlyPending = it },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = Pal.Gold, checkedThumbColor = Pal.OnGold,
+                                uncheckedTrackColor = Pal.PanelHi, uncheckedThumbColor = Pal.TextLo,
+                                uncheckedBorderColor = Pal.Line,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (sections.isEmpty()) {
+            item {
+                Text("এই প্লেয়ারের জন্য লেভেল ডেটা পাওয়া যায়নি।", Modifier.padding(20.dp), color = Pal.TextLo)
+            }
+        } else if (rows.isEmpty()) {
+            item {
+                Panel(Modifier.padding(16.dp).fillMaxWidth()) {
+                    Text("এই ট্যাবের সবকিছু ম্যাক্স", fontWeight = FontWeight.Bold, color = Pal.Green)
+                    Text("বাকি কিছু নেই। অন্য ট্যাব দেখুন।", color = Pal.TextLo, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else {
+            items(rows, key = { it.name }) { r -> ItemCard(r, accent) }
+        }
+    }
+}
+
+@Composable
+private fun ItemCard(r: ItemRow, accent: Color) {
+    val maxed = r.level >= r.max
+    val color = if (maxed) Pal.Green else accent
+    Panel(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth(), radius = 18.dp, padding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(r.name.take(1).uppercase(), color)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${r.level}", color = color, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    Text(" / ${r.max}", color = Pal.TextLo, fontSize = 13.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                AnimatedBar(if (r.max == 0) 0f else r.level.toFloat() / r.max, color)
+                Spacer(Modifier.height(8.dp))
+                if (maxed) Pill("ম্যাক্স", Pal.Green) else Pill("বাকি ${r.max - r.level} লেভেল", accent)
+            }
+        }
+    }
+}
