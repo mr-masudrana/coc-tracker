@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -22,6 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +54,13 @@ private fun joinLabel(type: String) = when (type) {
 }
 
 @Composable
-fun ClanScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onPlayer: (String) -> Unit) {
+fun ClanScreen(
+    vm: MainViewModel,
+    tag: String,
+    onBack: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
+    onPlayer: (String) -> Unit,
+) {
     LaunchedEffect(tag) { vm.loadClan(tag) }
     val state by vm.clan.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Pal.Night)) {
@@ -62,19 +69,26 @@ fun ClanScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onPlayer: (St
             is UiState.Error -> ErrorState(s.msg, { vm.loadClan(tag) }, onBack)
             is UiState.Success -> {
                 if (s.data.tag.removePrefix("#") != tag) LoadingSkeleton(onBack)
-                else ClanContent(s.data, onBack, onPlayer)
+                else ClanContent(s.data, onBack, onSearch, onPlayer)
             }
         }
     }
 }
 
 @Composable
-private fun ClanContent(c: Clan, onBack: () -> Unit, onPlayer: (String) -> Unit) {
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
+private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?, onPlayer: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
         item {
             Column(Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(16.dp)) {
-                RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+                    } else {
+                        Text("আমার ক্ল্যান", style = MaterialTheme.typography.titleMedium, color = Pal.TextLo)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (onSearch != null) RoundIconButton(Icons.Default.Search, "খুঁজুন", onSearch)
+                }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(
@@ -167,5 +181,46 @@ private fun ClanContent(c: Clan, onBack: () -> Unit, onPlayer: (String) -> Unit)
             }
         }
         item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) }
+        item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
+    }
+}
+
+/** বটম ট্যাব (ক্ল্যান): লগইন করা অ্যাকাউন্টের নিজের ক্ল্যান */
+@Composable
+fun MyClanScreen(vm: MainViewModel, activeTag: String, onSearch: () -> Unit, onPlayer: (String) -> Unit) {
+    val me by vm.me.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(Pal.Night)) {
+        when (val s = me) {
+            UiState.Idle, UiState.Loading -> LoadingSkeleton(null)
+            is UiState.Error -> ErrorState(s.msg, { vm.loadMe(activeTag) }, null)
+            is UiState.Success -> {
+                val p = s.data.player
+                val clan = p.clan
+                when {
+                    p.tag.removePrefix("#") != activeTag -> LoadingSkeleton(null)
+                    clan == null -> NoClan(onSearch)
+                    else -> ClanScreen(vm, clan.tag.removePrefix("#"), null, onSearch, onPlayer)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoClan(onSearch: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("আপনি এখন কোনো ক্ল্যানে নেই", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text("চাইলে ট্যাগ দিয়ে যেকোনো ক্ল্যান খুঁজে দেখতে পারেন।", color = Pal.TextLo, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onSearch,
+            colors = ButtonDefaults.buttonColors(containerColor = Pal.Gold, contentColor = Pal.OnGold),
+            shape = RoundedCornerShape(14.dp),
+        ) { Text("ক্ল্যান খুঁজুন", fontWeight = FontWeight.Bold) }
     }
 }

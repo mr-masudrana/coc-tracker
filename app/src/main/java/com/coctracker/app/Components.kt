@@ -51,7 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -197,9 +199,9 @@ fun Shimmer(modifier: Modifier) {
 }
 
 @Composable
-fun LoadingSkeleton(onBack: () -> Unit) {
+fun LoadingSkeleton(onBack: (() -> Unit)?) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+        if (onBack != null) RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
         Shimmer(Modifier.fillMaxWidth().height(140.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             repeat(3) { Shimmer(Modifier.weight(1f).height(60.dp)) }
@@ -209,7 +211,7 @@ fun LoadingSkeleton(onBack: () -> Unit) {
 }
 
 @Composable
-fun ErrorState(msg: String, onRetry: () -> Unit, onBack: () -> Unit) {
+fun ErrorState(msg: String, onRetry: () -> Unit, onBack: (() -> Unit)?) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -224,7 +226,7 @@ fun ErrorState(msg: String, onRetry: () -> Unit, onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Pal.Gold, contentColor = Pal.OnGold),
             shape = RoundedCornerShape(14.dp),
         ) { Text("আবার চেষ্টা করুন", fontWeight = FontWeight.Bold) }
-        TextButton(onClick = onBack) { Text("ফিরে যান", color = Pal.TextLo) }
+        if (onBack != null) TextButton(onClick = onBack) { Text("ফিরে যান", color = Pal.TextLo) }
     }
 }
 
@@ -306,4 +308,22 @@ fun Disclaimer(modifier: Modifier = Modifier) {
         lineHeight = 15.sp,
         textAlign = TextAlign.Center,
     )
+}
+
+/** ক্ল্যান ট্যাবের শিল্ড আইকন */
+val ShieldIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Shield", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 2f)
+            lineTo(20f, 5.5f)
+            verticalLineTo(12f)
+            curveTo(20f, 16.8f, 16.6f, 20.4f, 12f, 22f)
+            curveTo(7.4f, 20.4f, 4f, 16.8f, 4f, 12f)
+            verticalLineTo(5.5f)
+            close()
+        }
+    }.build()
 }

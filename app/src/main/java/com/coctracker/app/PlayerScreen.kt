@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +25,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -64,9 +63,44 @@ fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (St
                 } else {
                     PlayerContent(
                         ui,
-                        isSaved = saved.any { it.tag == tag },
+                        fixedVillage = null,
                         onBack = onBack,
+                        onSearch = null,
+                        isSaved = saved.any { it.tag == tag },
                         onToggleSave = { vm.toggleSave(tag, ui.player.name, ui.player.townHallLevel) },
+                        onClan = onClan,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** বটম ট্যাব (হোম/বিল্ডার): লগইন করা অ্যাকাউন্টের নিজের প্রোফাইল */
+@Composable
+fun MyVillageScreen(
+    vm: MainViewModel,
+    activeTag: String,
+    village: String,
+    onSearch: () -> Unit,
+    onClan: (String) -> Unit,
+) {
+    val me by vm.me.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize().background(Pal.Night)) {
+        when (val s = me) {
+            UiState.Idle, UiState.Loading -> LoadingSkeleton(null)
+            is UiState.Error -> ErrorState(s.msg, { vm.loadMe(activeTag) }, null)
+            is UiState.Success -> {
+                if (s.data.player.tag.removePrefix("#") != activeTag) {
+                    LoadingSkeleton(null)
+                } else {
+                    PlayerContent(
+                        s.data,
+                        fixedVillage = village,
+                        onBack = null,
+                        onSearch = onSearch,
+                        isSaved = false,
+                        onToggleSave = null,
                         onClan = onClan,
                     )
                 }
@@ -78,15 +112,17 @@ fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (St
 @Composable
 private fun PlayerContent(
     ui: PlayerUi,
+    fixedVillage: String?, // null হলে হোম/বিল্ডার টগল দেখায়; না হলে বটম ট্যাবের নির্দিষ্ট ভিলেজ
+    onBack: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
     isSaved: Boolean,
-    onBack: () -> Unit,
-    onToggleSave: () -> Unit,
+    onToggleSave: (() -> Unit)?,
     onClan: (String) -> Unit,
 ) {
     val p = ui.player
     val hasBuilder = ui.sectionsOf(BUILDER).isNotEmpty()
     var villageState by rememberSaveable { mutableStateOf(HOME) }
-    val village = if (hasBuilder) villageState else HOME
+    val village = fixedVillage ?: if (hasBuilder) villageState else HOME
     var tab by rememberSaveable(village) { mutableStateOf(0) }
     var onlyPending by rememberSaveable { mutableStateOf(false) }
     val sections = ui.sectionsOf(village)
@@ -94,20 +130,32 @@ private fun PlayerContent(
     val current = sections.getOrNull(idx)
     val accent = current?.section?.accent() ?: Pal.Gold
     val rows = current?.rows.orEmpty().let { r -> if (onlyPending) r.filter { it.level < it.max } else r }
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottom + 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize()) {
         item {
             Column(Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+                    if (onBack != null) {
+                        RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "ফিরুন", onBack)
+                    } else {
+                        Text(
+                            if (village == HOME) "হোম ভিলেজ" else "বিল্ডার বেস",
+                            style = MaterialTheme.typography.titleMedium, color = Pal.TextLo,
+                        )
+                    }
                     Spacer(Modifier.weight(1f))
-                    RoundIconButton(
-                        Icons.Default.Star,
-                        if (isSaved) "সেভ থেকে সরান" else "সেভ করুন",
-                        onToggleSave,
-                        tint = if (isSaved) Pal.Gold else Pal.TextLo,
-                    )
+                    if (onSearch != null) {
+                        RoundIconButton(Icons.Default.Search, "খুঁজুন", onSearch)
+                    }
+                    if (onToggleSave != null) {
+                        Spacer(Modifier.size(8.dp))
+                        RoundIconButton(
+                            Icons.Default.Star,
+                            if (isSaved) "সেভ থেকে সরান" else "সেভ করুন",
+                            onToggleSave,
+                            tint = if (isSaved) Pal.Gold else Pal.TextLo,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,7 +194,7 @@ private fun PlayerContent(
 
         item {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (hasBuilder) {
+                if (fixedVillage == null && hasBuilder) {
                     Segmented(
                         listOf("হোম ভিলেজ", "বিল্ডার বেস"),
                         if (village == HOME) 0 else 1,
@@ -216,6 +264,7 @@ private fun PlayerContent(
             items(rows, key = { it.name }) { r -> ItemCard(r, accent, current?.section ?: Section.TROOPS) }
         }
         item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) }
+        item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
     }
 }
 
