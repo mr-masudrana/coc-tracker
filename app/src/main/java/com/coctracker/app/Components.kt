@@ -334,3 +334,104 @@ fun <T> StateCrossfade(state: UiState<T>, content: @Composable (UiState<T>) -> U
         label = "stateCrossfade",
     ) { st -> content(st) }
 }
+
+@Composable
+fun AssetImage(path: String, size: Dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(Avatars.peek(path), path) {
+        if (value == null) value = withContext(Dispatchers.IO) { Avatars.load(ctx, path) }
+    }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        bmp?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+    }
+}
+
+/** ট্রুপ/স্পেল/হিরোর ছবি; ছবি না থাকলে প্রথম অক্ষরের বৃত্ত */
+@Composable
+fun ItemIcon(section: Section, name: String, color: Color, size: Dp = 46.dp) {
+    val ctx = LocalContext.current
+    val path = remember(section, name) { Avatars.find(ctx, section, name) }
+    if (path == null) {
+        Avatar(name.take(1).uppercase(), color, size)
+    } else {
+        Box(
+            Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(color.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) { AssetImage(path, size * 0.92f) }
+    }
+}
+
+/** টাউন হল / বিল্ডার হলের ছবি ও লেভেল; ছবি না থাকলে সোনালি প্লেট */
+@Composable
+fun HallBadge(level: Int, size: Dp = 44.dp, builder: Boolean = false) {
+    val ctx = LocalContext.current
+    val path = remember(level, builder) { Avatars.hall(ctx, level, builder) }
+    if (path == null) {
+        ThBadge(level, size)
+        return
+    }
+    Box(Modifier.size(size)) {
+        AssetImage(path, size)
+        Text(
+            "$level",
+            Modifier.align(Alignment.BottomEnd)
+                .background(Pal.Gold, RoundedCornerShape(50))
+                .padding(horizontal = (size.value * 0.1f).dp),
+            color = Pal.OnGold, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.26f).sp,
+        )
+    }
+}
+
+/** Supercell Fan Content Policy অনুযায়ী বাধ্যতামূলক নোটিশ */
+@Composable
+fun Disclaimer(modifier: Modifier = Modifier) {
+    Text(
+        "This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy",
+        modifier = modifier,
+        color = Pal.TextLo,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        textAlign = TextAlign.Center,
+    )
+}
+
+fun ago(ts: Long): String {
+    val m = (System.currentTimeMillis() - ts) / 60_000
+    return when {
+        m < 1 -> "এইমাত্র"
+        m < 60 -> "$m মিনিট আগে"
+        m < 1440 -> "${m / 60} ঘণ্টা আগে"
+        else -> "${m / 1440} দিন আগে"
+    }
+}
+
+/** তথ্য কখন হালনাগাদ হয়েছে; রিফ্রেশ ব্যর্থ হলে লাল সতর্কতা */
+@Composable
+fun FreshnessLine(updatedAt: Long, note: String?, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        if (note != null) {
+            Text("$note। আগের তথ্য দেখাচ্ছে।", color = Pal.Red, style = MaterialTheme.typography.bodySmall)
+        }
+        if (updatedAt > 0) {
+            Text("হালনাগাদ: ${ago(updatedAt)}", color = Pal.TextLo, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** ক্ল্যান ট্যাবের শিল্ড আইকন */
+val ShieldIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Shield", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(12f, 2f)
+            lineTo(20f, 5.5f)
+            verticalLineTo(12f)
+            curveTo(20f, 16.8f, 16.6f, 20.4f, 12f, 22f)
+            curveTo(7.4f, 20.4f, 4f, 16.8f, 4f, 12f)
+            verticalLineTo(5.5f)
+            close()
+        }
+    }.build()
+}
