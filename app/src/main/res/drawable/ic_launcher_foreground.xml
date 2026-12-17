@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- সোনালি ঢাল -->
+    <path android:pathData="M54,24 L80,34 V54 C80,70 69,81 54,86 C39,81 28,70 28,54 V34 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="24"
+                android:endX="54"
+                android:endY="86"
+                android:type="linear">
+                <item android:color="#FFF8CF6A" android:offset="0.0" />
+                <item android:color="#FFD9901A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- ভেতরের গাঢ় ঢাল -->
+    <path
+        android:fillColor="#FF1D1639"
+        android:pathData="M54,30 L74,37.7 V54 C74,66.5 65.6,75.5 54,80 C42.4,75.5 34,66.5 34,54 V37.7 Z" />
+    <!-- প্রগ্রেসের তিন বার: দুটো সোনালি, শেষটা সবুজ (ম্যাক্স) -->
+    <path
+        android:fillColor="#FFF2B83C"
+        android:pathData="M40,66 V56 A2,2 0 0 1 42,54 H45 A2,2 0 0 1 47,56 V66 Z" />
+    <path
+        android:fillColor="#FFF2B83C"
+        android:pathData="M50.5,66 V48 A2,2 0 0 1 52.5,46 H55.5 A2,2 0 0 1 57.5,48 V66 Z" />
+    <path
+        android:fillColor="#FF4BD18B"
+        android:pathData="M61,66 V40 A2,2 0 0 1 63,38 H66 A2,2 0 0 1 68,40 V66 Z" />
+</vector>

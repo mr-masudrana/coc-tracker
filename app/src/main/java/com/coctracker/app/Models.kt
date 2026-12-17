@@ -82,3 +82,105 @@ sealed interface Session {
     data object LoggedOut : Session
     data class In(val active: SavedTag, val accounts: List<SavedTag>) : Session
 }
+
+data class ClanUi(
+    val clan: Clan,
+    val updatedAt: Long = 0L,
+    val refreshing: Boolean = false,
+    val note: String? = null,
+)
+
+// ---------- ক্ল্যান ওয়ার ও CWL ----------
+@Serializable
+data class WarAttack(
+    val attackerTag: String = "",
+    val defenderTag: String = "",
+    val stars: Int = 0,
+    val destructionPercentage: Double = 0.0,
+    val order: Int = 0,
+)
+
+@Serializable
+data class WarMember(
+    val tag: String = "",
+    val name: String = "",
+    val townhallLevel: Int = 0,
+    val mapPosition: Int = 0,
+    val attacks: List<WarAttack> = emptyList(),
+    val opponentAttacks: Int = 0,
+)
+
+@Serializable
+data class WarClan(
+    val tag: String = "",
+    val name: String = "",
+    val clanLevel: Int = 0,
+    val attacks: Int = 0,
+    val stars: Int = 0,
+    val destructionPercentage: Double = 0.0,
+    val expEarned: Int = 0,
+    val members: List<WarMember> = emptyList(),
+)
+
+@Serializable
+data class ClanWar(
+    val state: String = "notInWar", // notInWar, preparation, inWar, warEnded
+    val teamSize: Int = 0,
+    val attacksPerMember: Int = 2,
+    val preparationStartTime: String = "",
+    val startTime: String = "",
+    val endTime: String = "",
+    val clan: WarClan = WarClan(),
+    val opponent: WarClan = WarClan(),
+)
+
+@Serializable
+data class WarLogEntry(
+    val result: String? = null, // win, lose, tie; CWL এন্ট্রিতে null
+    val endTime: String = "",
+    val teamSize: Int = 0,
+    val attacksPerMember: Int = 2,
+    val clan: WarClan = WarClan(),
+    val opponent: WarClan = WarClan(),
+)
+
+@Serializable
+data class WarLog(val items: List<WarLogEntry> = emptyList())
+
+@Serializable
+data class LeagueMember(val tag: String = "", val name: String = "", val townHallLevel: Int = 0)
+
+@Serializable
+data class LeagueClan(
+    val tag: String = "",
+    val name: String = "",
+    val clanLevel: Int = 0,
+    val members: List<LeagueMember> = emptyList(),
+)
+
+@Serializable
+data class LeagueRound(val warTags: List<String> = emptyList())
+
+@Serializable
+data class LeagueGroup(
+    val state: String = "",
+    val season: String = "",
+    val clans: List<LeagueClan> = emptyList(),
+    val rounds: List<LeagueRound> = emptyList(),
+)
+
+/** রাউন্ডের আসল যুদ্ধগুলো (warTag থেকে আনা) */
+@Serializable
+data class CwlRound(val round: Int, val wars: List<ClanWar>)
+
+@Serializable
+data class CwlUi(val group: LeagueGroup, val rounds: List<CwlRound>)
+
+/** ক্যাশসহ তথ্য: key = ট্যাগ, যাতে অন্য ক্ল্যানের পুরনো তথ্য ভুল করে না দেখায় */
+data class Cached<T>(
+    val key: String,
+    val value: T,
+    val updatedAt: Long = 0L,
+    val refreshing: Boolean = false,
+    val note: String? = null,
+)

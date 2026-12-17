@@ -1,5 +1,8 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+
 package com.coctracker.app
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,10 +26,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,19 +72,57 @@ fun ClanScreen(
     LaunchedEffect(tag) { vm.loadClan(tag) }
     val state by vm.clan.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Pal.Night)) {
-        when (val s = state) {
+        StateCrossfade(state) { st -> when (val s = st) {
             UiState.Idle, UiState.Loading -> LoadingSkeleton(onBack)
             is UiState.Error -> ErrorState(s.msg, { vm.loadClan(tag) }, onBack)
             is UiState.Success -> {
-                if (s.data.tag.removePrefix("#") != tag) LoadingSkeleton(onBack)
-                else ClanContent(s.data, onBack, onSearch, onPlayer)
+                if (s.data.clan.tag.removePrefix("#") != tag) LoadingSkeleton(onBack)
+                else ClanContent(s.data, vm, tag, onBack, onSearch, onPlayer)
             }
-        }
+        } }
     }
 }
 
 @Composable
-private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?, onPlayer: (String) -> Unit) {
+private fun ClanContent(
+    ui: ClanUi,
+    vm: MainViewModel,
+    tag: String,
+    onBack: (() -> Unit)?,
+    onSearch: (() -> Unit)?,
+    onPlayer: (String) -> Unit,
+) {
+    val c = ui.clan
+    var section by rememberSaveable { mutableStateOf(0) } // 0 সদস্য, 1 ওয়ার, 2 ওয়ার লগ, 3 CWL
+    var warSide by rememberSaveable { mutableStateOf(0) }
+    var cwlRound by rememberSaveable { mutableStateOf(-1) }
+    val war by vm.war.collectAsStateWithLifecycle()
+    val warLog by vm.warLog.collectAsStateWithLifecycle()
+    val cwl by vm.cwl.collectAsStateWithLifecycle()
+    LaunchedEffect(section, tag) {
+        when (section) {
+            1 -> vm.loadWar(tag)
+            2 -> vm.loadWarLog(tag)
+            3 -> vm.loadCwl(tag)
+            else -> {}
+        }
+    }
+    val tabRefreshing: Boolean = (when (section) {
+        1 -> (war as? UiState.Success)?.data?.refreshing
+        2 -> (warLog as? UiState.Success)?.data?.refreshing
+        3 -> (cwl as? UiState.Success)?.data?.refreshing
+        else -> false
+    }) == true
+    val onRefresh: () -> Unit = {
+        vm.refreshClan(tag)
+        when (section) {
+            1 -> vm.refreshWar(tag)
+            2 -> vm.refreshWarLog(tag)
+            3 -> vm.refreshCwl(tag)
+            else -> {}
+        }
+    }
+    CocPullRefresh(isRefreshing = ui.refreshing || tabRefreshing, onRefresh = onRefresh) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Column(Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(16.dp)) {
@@ -104,6 +150,7 @@ private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?,
                     Column(Modifier.weight(1f)) {
                         Text(c.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(c.tag, color = Pal.TextLo, style = MaterialTheme.typography.bodySmall)
+                        FreshnessLine(ui.updatedAt, ui.note, Modifier.padding(top = 2.dp))
                     }
                 }
             }
@@ -144,13 +191,13 @@ private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?,
             }
         }
 
-        item {
-            Text(
-                "সদস্য তালিকা",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
-            )
+        stickyHeader {
+            Column(Modifier.fillMaxWidth().background(Pal.Night).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Segmented(listOf("সদস্য", "ওয়ার", "ওয়ার লগ", "CWL"), section, { section = it }, Modifier.fillMaxWidth())
+            }
         }
+
+        if (section == 0) {
 
         items(c.memberList.sortedBy { it.clanRank }, key = { it.tag }) { m ->
             Panel(
@@ -180,8 +227,16 @@ private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?,
                 }
             }
         }
+        }
+        when (section) {
+            1 -> warSection(war, tag, warSide, { warSide = it }, onPlayer) { vm.refreshWar(tag) }
+            2 -> warLogSection(warLog, tag) { vm.refreshWarLog(tag) }
+            3 -> cwlSection(cwl, tag, cwlRound, { cwlRound = it }, warSide, { warSide = it }, onPlayer) { vm.refreshCwl(tag) }
+            else -> {}
+        }
         item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 24.dp)) }
         item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
+    }
     }
 }
 
@@ -190,7 +245,7 @@ private fun ClanContent(c: Clan, onBack: (() -> Unit)?, onSearch: (() -> Unit)?,
 fun MyClanScreen(vm: MainViewModel, activeTag: String, onSearch: () -> Unit, onPlayer: (String) -> Unit) {
     val me by vm.me.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Pal.Night)) {
-        when (val s = me) {
+        StateCrossfade(me) { st -> when (val s = st) {
             UiState.Idle, UiState.Loading -> LoadingSkeleton(null)
             is UiState.Error -> ErrorState(s.msg, { vm.loadMe(activeTag) }, null)
             is UiState.Success -> {
@@ -202,7 +257,7 @@ fun MyClanScreen(vm: MainViewModel, activeTag: String, onSearch: () -> Unit, onP
                     else -> ClanScreen(vm, clan.tag.removePrefix("#"), null, onSearch, onPlayer)
                 }
             }
-        }
+        } }
     }
 }
 

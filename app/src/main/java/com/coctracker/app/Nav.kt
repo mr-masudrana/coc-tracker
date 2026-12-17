@@ -1,5 +1,6 @@
 package com.coctracker.app
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -11,6 +12,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,9 +71,18 @@ private val tabs = listOf(
     BarTab("account", "অ্যাকাউন্ট", Icons.Default.Person),
 )
 
+/** বটম ট্যাব থেকে আরেক ট্যাবে গেলে স্লাইড নয়, শুধু ফেড */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean {
+    val from = initialState.destination.route
+    val to = targetState.destination.route
+    return tabs.any { it.route == from } && tabs.any { it.route == to }
+}
+
 @Composable
 private fun BottomBar(route: String?, onTab: (String) -> Unit) {
-    NavigationBar(containerColor = Pal.Panel, contentColor = Pal.Text) {
+    Column {
+    HorizontalDivider(color = Pal.Line.copy(alpha = 0.7f))
+    NavigationBar(containerColor = Pal.Panel, contentColor = Pal.Text, tonalElevation = 0.dp) {
         tabs.forEach { t ->
             NavigationBarItem(
                 selected = route == t.route,
@@ -84,6 +98,7 @@ private fun BottomBar(route: String?, onTab: (String) -> Unit) {
                 ),
             )
         }
+    }
     }
 }
 
@@ -123,10 +138,16 @@ private fun MainNav(vm: MainViewModel, session: Session.In) {
         Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner)) {
             NavHost(
                 nav, startDestination = "home",
-                enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 8 } },
-                exitTransition = { fadeOut(tween(160)) },
-                popEnterTransition = { fadeIn(tween(220)) },
-                popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(240)) { it / 8 } },
+                enterTransition = {
+                    if (isTabSwitch()) fadeIn(tween(240, delayMillis = 60))
+                    else fadeIn(tween(240)) + slideInHorizontally(tween(320)) { it / 6 }
+                },
+                exitTransition = {
+                    if (isTabSwitch()) fadeOut(tween(120))
+                    else fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { -it / 10 }
+                },
+                popEnterTransition = { fadeIn(tween(240)) + slideInHorizontally(tween(320)) { -it / 10 } },
+                popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { it / 6 } },
             ) {
                 composable("home") { MyVillageScreen(vm, active, HOME, openSearch, openClan) }
                 composable("builder") { MyVillageScreen(vm, active, BUILDER, openSearch, openClan) }

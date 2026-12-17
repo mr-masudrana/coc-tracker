@@ -1,7 +1,9 @@
-@file:OptIn(ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 
 package com.coctracker.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,7 +29,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -53,7 +57,7 @@ fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (St
     val state by vm.player.collectAsStateWithLifecycle()
     val saved by vm.savedTags.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Pal.Night)) {
-        when (val s = state) {
+        StateCrossfade(state) { st -> when (val s = st) {
             UiState.Idle, UiState.Loading -> LoadingSkeleton(onBack)
             is UiState.Error -> ErrorState(s.msg, { vm.loadPlayer(tag) }, onBack)
             is UiState.Success -> {
@@ -64,6 +68,7 @@ fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (St
                     PlayerContent(
                         ui,
                         fixedVillage = null,
+                        onRefresh = { vm.refreshPlayer(tag) },
                         onBack = onBack,
                         onSearch = null,
                         isSaved = saved.any { it.tag == tag },
@@ -72,7 +77,7 @@ fun PlayerScreen(vm: MainViewModel, tag: String, onBack: () -> Unit, onClan: (St
                     )
                 }
             }
-        }
+        } }
     }
 }
 
@@ -87,7 +92,7 @@ fun MyVillageScreen(
 ) {
     val me by vm.me.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Pal.Night)) {
-        when (val s = me) {
+        StateCrossfade(me) { st -> when (val s = st) {
             UiState.Idle, UiState.Loading -> LoadingSkeleton(null)
             is UiState.Error -> ErrorState(s.msg, { vm.loadMe(activeTag) }, null)
             is UiState.Success -> {
@@ -97,6 +102,7 @@ fun MyVillageScreen(
                     PlayerContent(
                         s.data,
                         fixedVillage = village,
+                        onRefresh = { vm.refreshMe(activeTag) },
                         onBack = null,
                         onSearch = onSearch,
                         isSaved = false,
@@ -105,7 +111,7 @@ fun MyVillageScreen(
                     )
                 }
             }
-        }
+        } }
     }
 }
 
@@ -113,6 +119,7 @@ fun MyVillageScreen(
 private fun PlayerContent(
     ui: PlayerUi,
     fixedVillage: String?, // null হলে হোম/বিল্ডার টগল দেখায়; না হলে বটম ট্যাবের নির্দিষ্ট ভিলেজ
+    onRefresh: () -> Unit,
     onBack: (() -> Unit)?,
     onSearch: (() -> Unit)?,
     isSaved: Boolean,
@@ -131,6 +138,7 @@ private fun PlayerContent(
     val accent = current?.section?.accent() ?: Pal.Gold
     val rows = current?.rows.orEmpty().let { r -> if (onlyPending) r.filter { it.level < it.max } else r }
 
+    CocPullRefresh(isRefreshing = ui.refreshing, onRefresh = onRefresh) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             Column(Modifier.fillMaxWidth().background(Pal.Panel).statusBarsPadding().padding(16.dp)) {
@@ -189,6 +197,7 @@ private fun PlayerContent(
                     if (ui.remainingOf(village) > 0) "ম্যাক্স হতে আর ${ui.remainingOf(village)} লেভেল বাকি" else "সবকিছু ম্যাক্স",
                     color = Pal.TextLo, style = MaterialTheme.typography.bodySmall,
                 )
+                FreshnessLine(ui.updatedAt, ui.note, Modifier.padding(top = 2.dp))
             }
         }
 
@@ -223,13 +232,15 @@ private fun PlayerContent(
                         itemsIndexed(sections) { i, s ->
                             val sel = i == idx
                             val c = s.section.accent()
+                            val chipBg by animateColorAsState(if (sel) c else Pal.PanelHi, tween(220), label = "chipBg")
+                            val chipFg by animateColorAsState(if (sel) Pal.OnGold else Pal.TextLo, tween(220), label = "chipFg")
                             Text(
                                 "${s.section.label} ${s.percent}%",
                                 Modifier.clip(RoundedCornerShape(50))
-                                    .background(if (sel) c else Pal.PanelHi)
+                                    .background(chipBg)
                                     .clickable { tab = i }
                                     .padding(horizontal = 16.dp, vertical = 9.dp),
-                                color = if (sel) Pal.OnGold else Pal.TextLo,
+                                color = chipFg,
                                 fontWeight = FontWeight.Bold, fontSize = 13.sp,
                             )
                         }
@@ -249,6 +260,25 @@ private fun PlayerContent(
             }
         }
 
+        current?.let { sp ->
+            item("summary_${sp.section.name}") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(sp.section.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${sp.sumLevel}/${sp.sumMax} লেভেল পূর্ণ",
+                                color = Pal.TextLo, style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Text("${sp.percent}%", color = accent, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AnimatedBar(sp.percent / 100f, accent, 6.dp)
+                }
+            }
+        }
+
         if (sections.isEmpty()) {
             item {
                 Text("এই প্লেয়ারের জন্য লেভেল ডেটা পাওয়া যায়নি।", Modifier.padding(20.dp), color = Pal.TextLo)
@@ -261,18 +291,19 @@ private fun PlayerContent(
                 }
             }
         } else {
-            items(rows, key = { it.name }) { r -> ItemCard(r, accent, current?.section ?: Section.TROOPS) }
+            items(rows, key = { it.name }) { r -> ItemCard(r, accent, current?.section ?: Section.TROOPS, Modifier.animateItem()) }
         }
         item { Disclaimer(Modifier.padding(horizontal = 24.dp, vertical = 20.dp)) }
         item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
     }
+    }
 }
 
 @Composable
-private fun ItemCard(r: ItemRow, accent: Color, section: Section) {
+private fun ItemCard(r: ItemRow, accent: Color, section: Section, modifier: Modifier = Modifier) {
     val maxed = r.level >= r.max
     val color = if (maxed) Pal.Green else accent
-    Panel(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth(), radius = 18.dp, padding = 14.dp) {
+    Panel(modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth(), radius = 18.dp, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ItemIcon(section, r.name, color)
             Spacer(Modifier.size(12.dp))

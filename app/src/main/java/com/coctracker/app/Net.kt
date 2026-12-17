@@ -8,6 +8,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import retrofit2.http.GET
 import retrofit2.http.Path
+import retrofit2.http.Query
 import java.io.IOException
 
 interface CocApi {
@@ -16,6 +17,18 @@ interface CocApi {
 
     @GET("v1/clans/{tag}")
     suspend fun clan(@Path("tag", encoded = true) tag: String): Clan
+
+    @GET("v1/clans/{tag}/currentwar")
+    suspend fun currentWar(@Path("tag", encoded = true) tag: String): ClanWar
+
+    @GET("v1/clans/{tag}/warlog")
+    suspend fun warLog(@Path("tag", encoded = true) tag: String, @Query("limit") limit: Int = 30): WarLog
+
+    @GET("v1/clans/{tag}/currentwar/leaguegroup")
+    suspend fun leagueGroup(@Path("tag", encoded = true) tag: String): LeagueGroup
+
+    @GET("v1/clanwarleagues/wars/{warTag}")
+    suspend fun leagueWar(@Path("warTag", encoded = true) warTag: String): ClanWar
 }
 
 object Net {
@@ -61,4 +74,11 @@ fun friendlyError(e: Throwable): String = when (e) {
     }
     is IOException -> "ইন্টারনেট সংযোগ চেক করুন"
     else -> e.message ?: "অজানা সমস্যা"
+}
+
+/** ওয়ার/CWL এন্ডপয়েন্টের নির্দিষ্ট ত্রুটি বার্তা: ওয়ার লগ প্রাইভেট হলে 403 আসে */
+fun warError(e: Throwable, notFound: String): String = when {
+    e is HttpException && e.code() == 403 -> "এই ক্ল্যানের ওয়ার লগ প্রাইভেট, তাই তথ্য দেখা যাচ্ছে না"
+    e is HttpException && e.code() == 404 -> notFound
+    else -> friendlyError(e)
 }

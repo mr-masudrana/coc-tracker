@@ -93,7 +93,13 @@ data class SectionProgress(val section: Section, val rows: List<ItemRow>) {
     val percent get() = if (sumMax == 0) 0 else sumLevel * 100 / sumMax
 }
 
-data class PlayerUi(val player: Player, val sections: List<SectionProgress>) {
+data class PlayerUi(
+    val player: Player,
+    val sections: List<SectionProgress>,
+    val updatedAt: Long = 0L,      // ক্যাশ/নেটওয়ার্ক থেকে তথ্য আসার সময়
+    val refreshing: Boolean = false,
+    val note: String? = null,      // রিফ্রেশ ব্যর্থ হলে কারণ (আগের তথ্য দেখানো হচ্ছে)
+) {
     fun sectionsOf(village: String) = sections.filter { it.section.village == village }
     fun percentOf(village: String): Int {
         val s = sectionsOf(village)

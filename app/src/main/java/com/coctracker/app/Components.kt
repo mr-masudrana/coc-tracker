@@ -1,5 +1,24 @@
 package com.coctracker.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -76,12 +95,23 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(radius)
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.975f else 1f,
+        spring(stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
     Column(
         modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(shape)
             .background(Pal.Panel)
             .border(BorderStroke(1.dp, Pal.Line.copy(alpha = 0.7f)), shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(
+                if (onClick != null) Modifier.clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+                else Modifier
+            )
             .padding(padding),
         content = content,
     )
@@ -133,7 +163,14 @@ fun RingProgress(percent: Int, diameter: Dp = 96.dp, stroke: Dp = 10.dp) {
     var target by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(percent) { target = percent / 100f }
     val p by animateFloatAsState(target, tween(1000), label = "ring")
-    Box(Modifier.size(diameter), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.size(diameter).drawBehind {
+            // রিংয়ের পেছনে হালকা সোনালি আভা: পুরো অ্যাপে একটাই উজ্জ্বল মুহূর্ত
+            val r = this.size.minDimension * 0.95f
+            drawCircle(Brush.radialGradient(listOf(Pal.Gold.copy(alpha = 0.20f), Color.Transparent), radius = r), radius = r)
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val arcSize = Size(this.size.width - s, this.size.height - s)
@@ -151,7 +188,7 @@ fun RingProgress(percent: Int, diameter: Dp = 96.dp, stroke: Dp = 10.dp) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$percent%", fontWeight = FontWeight.ExtraBold, fontSize = (diameter.value * 0.24f).sp, color = Pal.Text)
+            Text("${(p * 100f + 0.5f).toInt().coerceIn(0, 100)}%", fontWeight = FontWeight.ExtraBold, fontSize = (diameter.value * 0.24f).sp, color = Pal.Text)
             Text("ম্যাক্স", fontSize = (diameter.value * 0.12f).sp, color = Pal.TextLo)
         }
     }
@@ -232,16 +269,24 @@ fun ErrorState(msg: String, onRetry: () -> Unit, onBack: (() -> Unit)?) {
 
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val haptic = LocalHapticFeedback.current
     Row(modifier.clip(RoundedCornerShape(14.dp)).background(Pal.PanelHi).padding(4.dp)) {
         options.forEachIndexed { i, label ->
             val sel = i == selected
+            val bg by animateColorAsState(if (sel) Pal.Gold else Pal.PanelHi, tween(220), label = "segBg")
+            val fg by animateColorAsState(if (sel) Pal.OnGold else Pal.TextLo, tween(220), label = "segFg")
             Text(
                 label,
                 Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
-                    .background(if (sel) Pal.Gold else Color.Transparent)
-                    .clickable { onSelect(i) }
+                    .background(bg)
+                    .clickable {
+                        if (!sel) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(i)
+                        }
+                    }
                     .padding(vertical = 9.dp),
-                color = if (sel) Pal.OnGold else Pal.TextLo,
+                color = fg,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -250,80 +295,42 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
     }
 }
 
+/** টেনে রিফ্রেশ: সূচক স্ট্যাটাস বারের নিচে, অ্যাপের রঙে */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AssetImage(path: String, size: Dp, modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(Avatars.peek(path), path) {
-        if (value == null) value = withContext(Dispatchers.IO) { Avatars.load(ctx, path) }
-    }
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        bmp?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-    }
-}
-
-/** ট্রুপ/স্পেল/হিরোর ছবি; ছবি না থাকলে প্রথম অক্ষরের বৃত্ত */
-@Composable
-fun ItemIcon(section: Section, name: String, color: Color, size: Dp = 46.dp) {
-    val ctx = LocalContext.current
-    val path = remember(section, name) { Avatars.find(ctx, section, name) }
-    if (path == null) {
-        Avatar(name.take(1).uppercase(), color, size)
-    } else {
-        Box(
-            Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(color.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) { AssetImage(path, size * 0.92f) }
-    }
-}
-
-/** টাউন হল / বিল্ডার হলের ছবি ও লেভেল; ছবি না থাকলে সোনালি প্লেট */
-@Composable
-fun HallBadge(level: Int, size: Dp = 44.dp, builder: Boolean = false) {
-    val ctx = LocalContext.current
-    val path = remember(level, builder) { Avatars.hall(ctx, level, builder) }
-    if (path == null) {
-        ThBadge(level, size)
-        return
-    }
-    Box(Modifier.size(size)) {
-        AssetImage(path, size)
-        Text(
-            "$level",
-            Modifier.align(Alignment.BottomEnd)
-                .background(Pal.Gold, RoundedCornerShape(50))
-                .padding(horizontal = (size.value * 0.1f).dp),
-            color = Pal.OnGold, fontWeight = FontWeight.ExtraBold, fontSize = (size.value * 0.26f).sp,
-        )
-    }
-}
-
-/** Supercell Fan Content Policy অনুযায়ী বাধ্যতামূলক নোটিশ */
-@Composable
-fun Disclaimer(modifier: Modifier = Modifier) {
-    Text(
-        "This content is not affiliated with, endorsed, sponsored, or specifically approved by Supercell and Supercell is not responsible for it. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy",
-        modifier = modifier,
-        color = Pal.TextLo,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        textAlign = TextAlign.Center,
+fun CocPullRefresh(isRefreshing: Boolean, onRefresh: () -> Unit, content: @Composable BoxScope.() -> Unit) {
+    val state = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state,
+                isRefreshing = isRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+                containerColor = Pal.PanelHi,
+                color = Pal.Gold,
+            )
+        },
+        content = content,
     )
 }
 
-/** ক্ল্যান ট্যাবের শিল্ড আইকন */
-val ShieldIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "Shield", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f,
-    ).apply {
-        path(fill = SolidColor(Color.Black)) {
-            moveTo(12f, 2f)
-            lineTo(20f, 5.5f)
-            verticalLineTo(12f)
-            curveTo(20f, 16.8f, 16.6f, 20.4f, 12f, 22f)
-            curveTo(7.4f, 20.4f, 4f, 16.8f, 4f, 12f)
-            verticalLineTo(5.5f)
-            close()
-        }
-    }.build()
+/** লোডিং, ত্রুটি ও তথ্য আসার মধ্যে নরম ক্রসফেড; একই ধরনের অবস্থার ভেতরে আপডেট হলে ঝিলিক নেই */
+@Composable
+fun <T> StateCrossfade(state: UiState<T>, content: @Composable (UiState<T>) -> Unit) {
+    AnimatedContent(
+        targetState = state,
+        contentKey = {
+            when (it) {
+                UiState.Idle, UiState.Loading -> 0
+                is UiState.Error -> 1
+                is UiState.Success -> 2
+            }
+        },
+        transitionSpec = { fadeIn(tween(280)) togetherWith fadeOut(tween(180)) },
+        label = "stateCrossfade",
+    ) { st -> content(st) }
 }
